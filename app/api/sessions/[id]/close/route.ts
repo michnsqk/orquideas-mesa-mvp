@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getDbRpcPin, isStaffOrAdminPinValid } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase/server";
 
 export async function POST(
@@ -7,14 +8,14 @@ export async function POST(
 ) {
   const { id } = await params;
   const pin = ((await request.json().catch(() => null)) as { pin?: string })?.pin || "";
-  if (pin !== process.env.STAFF_DEMO_PIN) {
+  if (!isStaffOrAdminPinValid(pin)) {
     return NextResponse.json({ error: "PIN incorrecto" }, { status: 401 });
   }
 
   const supabase = createServerClient();
   const { data, error } = await supabase.rpc("close_table_session", {
     p_session_id: id,
-    p_pin: pin
+    p_pin: getDbRpcPin()
   });
 
   if (error) {

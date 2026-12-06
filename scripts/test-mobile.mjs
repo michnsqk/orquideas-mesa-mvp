@@ -259,6 +259,293 @@ async function run() {
       assert.equal(waiterOnLlevar, 0, "/llevar no debe mostrar botón flotante de Mesero");
       console.log("✓ /llevar (390×844): oculta botón de mesero correctamente");
       await llevarCtx.close();
+
+      // 7. Verificar aislamiento real de PINs en endpoints API (1507 admin vs 2026 cocina/mesero)
+      const adminReject2026 = await fetch(`${baseUrl}/api/admin/daily-menu?pin=2026`);
+      assert.equal(adminReject2026.status, 401, "API /api/admin/daily-menu debe rechazar PIN 2026");
+      const adminAccept1507 = await fetch(`${baseUrl}/api/admin/daily-menu?pin=1507`);
+      assert.notEqual(adminAccept1507.status, 401, "API /api/admin/daily-menu debe aceptar PIN 1507");
+      const staffReject1507 = await fetch(`${baseUrl}/api/orders?pin=1507`);
+      assert.equal(staffReject1507.status, 401, "API /api/orders debe rechazar PIN 1507 de admin");
+      const staffAccept2026 = await fetch(`${baseUrl}/api/orders?pin=2026`);
+      assert.notEqual(staffAccept2026.status, 401, "API /api/orders debe aceptar PIN 2026 de staff");
+      console.log("✓ APIs PIN isolation: admin=1507 aceptado y rechazado en staff; staff=2026 aceptado y rechazado en admin");
+
+      // 8. Verificar flujo completo de /admin en móvil 390×844
+      const adminCtx = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+        isMobile: true,
+        hasTouch: true,
+        timezoneId: "America/Mexico_City"
+      });
+      const adminPage = await adminCtx.newPage();
+      const adminErrors = [];
+      adminPage.on("pageerror", (err) => adminErrors.push(String(err)));
+
+      // LIFO: ruta genérica primero, rutas específicas después
+      await adminPage.route("**/api/**", (route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
+      );
+      await adminPage.route("**/api/admin/daily-menu**", (route) => {
+        const reqUrl = new URL(route.request().url());
+        const queryPin = reqUrl.searchParams.get("pin") || "";
+        if (queryPin !== "1507") {
+          return route.fulfill({
+            status: 401,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "PIN incorrecto" })
+          });
+        }
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            active: true,
+            availableToday: true,
+            serviceDate: "2026-11-26",
+            availableFrom: "13:00",
+            availableUntil: "17:00",
+            price: 85,
+            courses: {
+              Entrada: ["Consomé", "Sopa"],
+              Guarnición: ["Arroz", "Pasta"],
+              "Plato fuerte": ["Pechuga empanizada"],
+              Bebida: [{ name: "Agua de fruta", active: true }]
+            },
+            extras: []
+          })
+        });
+      });
+      await adminPage.route("**/api/admin/tables**", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify([
+            {
+              id: "t-a1",
+              code: "A1",
+              name: "Ventana",
+              capacity: 4,
+              active: true,
+              status: "occupied",
+              orderCount: 2,
+              tableTotal: 220
+            },
+            {
+              id: "t-a2",
+              code: "A2",
+              name: "Centro",
+              capacity: 4,
+              active: true,
+              status: "free",
+              orderCount: 0,
+              tableTotal: 0
+            },
+            {
+              id: "t-b1",
+              code: "B1",
+              name: "Terraza",
+              capacity: 6,
+              active: false,
+              status: "free",
+              orderCount: 0,
+              tableTotal: 0
+            }
+          ])
+        })
+      );
+      await adminPage.route("**/api/sessions**", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify([
+            {
+              id: "sess-admin-a1",
+              tableCode: "A1",
+              status: "active",
+              createdAt: "2026-11-26T15:30:00Z",
+              updatedAt: "2026-11-26T15:40:00Z",
+              orders: [
+                {
+                  id: "ord-a1-1",
+                  folio: "IMP-201",
+                  tableCode: "A1",
+                  customerName: "Carlos",
+                  status: "delivered",
+                  paymentMethod: "cash",
+                  subtotal: 120,
+                  total: 120,
+                  createdAt: "2026-11-26T15:32:00Z",
+                  updatedAt: "2026-11-26T15:32:00Z",
+                  items: [
+                    {
+                      productId: "chilaquiles-1-huevo",
+                      name: "Chilaquiles con 1 huevo",
+                      unitPrice: 120,
+                      quantity: 1,
+                      notes: "",
+                      image: ""
+                    }
+                  ]
+                },
+                {
+                  id: "ord-a1-2",
+                  folio: "IMP-202",
+                  tableCode: "A1",
+                  customerName: "María",
+                  status: "ready",
+                  subtotal: 100,
+                  total: 100,
+                  createdAt: "2026-11-26T15:40:00Z",
+                  updatedAt: "2026-11-26T15:40:00Z",
+                  items: [
+                    {
+                      productId: "molletes",
+                      name: "Molletes tradicionales",
+                      unitPrice: 100,
+                      quantity: 1,
+                      notes: "",
+                      image: ""
+                    }
+                  ]
+                }
+              ]
+            }
+          ])
+        })
+      );
+      await adminPage.route("**/api/admin/sales**", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            from: "2026-11-26T00:00:00Z",
+            to: "2026-11-27T00:00:00Z",
+            summary: {
+              orderCount: 12,
+              grossSales: 2450,
+              itemsSold: 28,
+              averageTicket: 204,
+              pendingOrders: 2,
+              pendingAmount: 310,
+              cashSales: 1650,
+              cashOrders: 8,
+              cardSales: 800,
+              cardOrders: 4,
+              unassignedSales: 0,
+              unassignedOrders: 0
+            },
+            topProducts: [{ name: "Chilaquiles con 1 huevo", quantity: 10, revenue: 1200 }],
+            dailySales: [{ day: "2026-11-26", orderCount: 12, total: 2450 }],
+            orders: []
+          })
+        })
+      );
+      await adminPage.route("**/api/admin/cash-adjustments**", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ items: [], totals: { income: 0, expense: 0 } })
+        })
+      );
+      await adminPage.route("**/placeholder.supabase.co/**", (route) => route.abort());
+
+      await adminPage.goto(`${baseUrl}/admin`, { waitUntil: "load" });
+      await adminPage.locator("input[type='password']").waitFor({ timeout: 15000 });
+
+      // PIN 2026 rechazado en /admin
+      await adminPage.locator("input[type='password']").fill("2026");
+      await adminPage.locator("button[type='submit']").tap();
+      await adminPage.locator("form p[role='alert']").waitFor({ timeout: 5000 });
+      assert.equal(
+        await adminPage.locator("input[type='password']").count(),
+        1,
+        "/admin no debe abrir con PIN 2026"
+      );
+
+      // PIN 1507 desbloquea /admin
+      await adminPage.locator("input[type='password']").fill("1507");
+      await adminPage.locator("button[type='submit']").tap();
+      await adminPage.locator("h1", { hasText: "Resumen ejecutivo" }).waitFor({ timeout: 10000 });
+      await adminPage.waitForTimeout(400);
+
+      const checkViewportFit = async (label) => {
+        const metrics = await adminPage.evaluate(() => ({
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+          vvScale: window.visualViewport?.scale || 1
+        }));
+        assert.equal(
+          metrics.scrollWidth,
+          390,
+          `${label}: scrollWidth (${metrics.scrollWidth}) != 390`
+        );
+        assert.equal(metrics.vvScale, 1, `${label}: vvScale != 1 (${metrics.vvScale})`);
+      };
+
+      await checkViewportFit("/admin Resumen");
+
+      // Mesas vía barra inferior móvil
+      await adminPage
+        .locator("nav[aria-label='Navegación de administración'] button", { hasText: "Mesas" })
+        .tap();
+      await adminPage.locator("h1", { hasText: "Mesas" }).waitFor({ timeout: 5000 });
+      await adminPage.waitForTimeout(350);
+      await checkViewportFit("/admin Mesas (Tarjetas)");
+
+      // Cambiar a vista Mapa y verificar hoja de cuenta
+      await adminPage.locator("button[aria-label='Vista mapa']").tap();
+      await adminPage.waitForTimeout(300);
+      await checkViewportFit("/admin Mesas (Mapa)");
+
+      await adminPage.locator("[role='tabpanel'] button", { hasText: "A1" }).first().tap();
+      await adminPage.locator("[data-slot='dialog-content']").waitFor({ timeout: 5000 });
+      await adminPage.waitForTimeout(350);
+      const sheetRect = await adminPage.evaluate(() => {
+        const popup = document.querySelector("[data-slot='dialog-content']");
+        const r = popup?.getBoundingClientRect();
+        return {
+          exists: Boolean(r),
+          left: r ? Math.round(r.left) : -1,
+          right: r ? Math.round(r.right) : -1,
+          scrollWidth: document.documentElement.scrollWidth,
+          vvScale: window.visualViewport?.scale || 1
+        };
+      });
+      assert.ok(sheetRect.exists, "/admin Mesas: hoja de cuenta no abrió");
+      assert.ok(
+        sheetRect.left >= 0 && sheetRect.right <= 390,
+        `/admin Mesas: hoja de cuenta se salió del viewport (${sheetRect.left}..${sheetRect.right})`
+      );
+      assert.equal(sheetRect.scrollWidth, 390, "/admin Mesas: hoja causó scroll horizontal");
+      assert.equal(sheetRect.vvScale, 1, "/admin Mesas: hoja disparó zoom");
+      await adminPage.locator("button[aria-label='Cerrar detalle de mesa']").tap();
+      await adminPage.waitForTimeout(250);
+
+      // Carta vía barra inferior móvil + segmented pills
+      await adminPage
+        .locator("nav[aria-label='Navegación de administración'] button", { hasText: "Carta" })
+        .tap();
+      await adminPage.locator("h1", { hasText: "Platillos" }).waitFor({ timeout: 5000 });
+      await adminPage.waitForTimeout(300);
+      await checkViewportFit("/admin Carta (Platillos)");
+
+      await adminPage.getByRole("button", { name: "Horarios", exact: true }).tap();
+      await adminPage.locator("h1", { hasText: "Horarios del menú" }).waitFor({ timeout: 5000 });
+      await checkViewportFit("/admin Carta (Horarios)");
+
+      await adminPage.getByRole("button", { name: "Bebidas", exact: true }).tap();
+      await adminPage.locator("h2", { hasText: "Sabores de Bebidas" }).waitFor({ timeout: 5000 });
+      await checkViewportFit("/admin Carta (Bebidas)");
+
+      assert.equal(
+        adminErrors.length,
+        0,
+        `/admin móvil lanzó errores JS: ${adminErrors.join("; ")}`
+      );
+      console.log("✓ /admin (390×844): login 1507 vs 2026, Resumen, Mesas (Tarjetas/Mapa/Cuenta), Carta sin zoom ni overflow");
+      await adminCtx.close();
     } finally {
       await browser.close();
     }

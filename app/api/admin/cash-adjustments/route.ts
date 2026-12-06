@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { getDbRpcPin, isAdminPinValid } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase/server";
-
-function authorized(pin: string) {
-  return Boolean(process.env.STAFF_DEMO_PIN) && pin === process.env.STAFF_DEMO_PIN;
-}
 
 const listSchema = z.object({
   pin: z.string().min(1).max(20),
@@ -44,7 +41,7 @@ export async function GET(request: NextRequest) {
     to: request.nextUrl.searchParams.get("to")
   });
 
-  if (!parsed.success || !authorized(parsed.data.pin)) {
+  if (!parsed.success || !isAdminPinValid(parsed.data.pin)) {
     return NextResponse.json({ error: "Acceso no autorizado" }, { status: 401 });
   }
 
@@ -56,7 +53,7 @@ export async function GET(request: NextRequest) {
 
   const supabase = createServerClient();
   const { data, error } = await supabase.rpc("admin_cash_adjustments", {
-    p_pin: parsed.data.pin,
+    p_pin: getDbRpcPin(),
     p_from: from.toISOString(),
     p_to: to.toISOString()
   });
@@ -72,7 +69,7 @@ export async function GET(request: NextRequest) {
 // POST: registra una entrada o salida de efectivo (admin only)
 export async function POST(request: NextRequest) {
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success || !authorized(parsed.data.pin)) {
+  if (!parsed.success || !isAdminPinValid(parsed.data.pin)) {
     return NextResponse.json(
       { error: parsed.success ? "PIN incorrecto" : "Datos inválidos" },
       { status: parsed.success ? 401 : 400 }
@@ -82,7 +79,7 @@ export async function POST(request: NextRequest) {
   const { type, amount, concept, createdBy } = parsed.data;
   const supabase = createServerClient();
   const { data, error } = await supabase.rpc("save_cash_adjustment", {
-    p_pin: parsed.data.pin,
+    p_pin: getDbRpcPin(),
     p_type: type,
     p_amount: amount,
     p_concept: concept,
@@ -100,7 +97,7 @@ export async function POST(request: NextRequest) {
 // DELETE: elimina un ajuste (admin only)
 export async function DELETE(request: NextRequest) {
   const parsed = deleteSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success || !authorized(parsed.data.pin)) {
+  if (!parsed.success || !isAdminPinValid(parsed.data.pin)) {
     return NextResponse.json(
       { error: parsed.success ? "PIN incorrecto" : "ID inválido" },
       { status: parsed.success ? 401 : 400 }
@@ -109,7 +106,7 @@ export async function DELETE(request: NextRequest) {
 
   const supabase = createServerClient();
   const { data, error } = await supabase.rpc("delete_cash_adjustment", {
-    p_pin: parsed.data.pin,
+    p_pin: getDbRpcPin(),
     p_id: parsed.data.id
   });
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { getDbRpcPin, isStaffPinValid } from "@/lib/auth";
 import { createServerClient, createAdminClient } from "@/lib/supabase/server";
 
 let orderCache: { data: unknown; expiresAt: number } | null = null;
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   const pin = request.nextUrl.searchParams.get("pin") || "";
-  if (pin !== process.env.STAFF_DEMO_PIN) {
+  if (!isStaffPinValid(pin)) {
     return NextResponse.json({ error: "Acceso no autorizado" }, { status: 401 });
   }
   const now = Date.now();
@@ -95,7 +96,7 @@ export async function GET(request: NextRequest) {
   if (!data) {
     pendingOrderQuery ||= (async () => {
       const supabase = createServerClient();
-      const result = await supabase.rpc("kitchen_orders", { p_pin: pin });
+      const result = await supabase.rpc("kitchen_orders", { p_pin: getDbRpcPin() });
       if (result.error) throw result.error;
       orderCache = { data: result.data || [], expiresAt: Date.now() + 1500 };
       return orderCache.data;

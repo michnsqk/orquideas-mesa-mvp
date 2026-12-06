@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { isAdminPinValid } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 
 const RESTAURANT_ID = "00000000-0000-0000-0000-000000000001";
 
 function pinValid(pin: string) {
-  return Boolean(process.env.STAFF_DEMO_PIN) && pin === process.env.STAFF_DEMO_PIN;
+  return isAdminPinValid(pin);
 }
 
 const promotionSchema = z.object({

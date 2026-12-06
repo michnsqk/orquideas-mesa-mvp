@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { isAdminPinValid } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
-
-function authorized(pin: string) {
-  return Boolean(process.env.STAFF_DEMO_PIN) && pin === process.env.STAFF_DEMO_PIN;
-}
 
 const flavorSchema = z.object({
   pin: z.string().min(1).max(20),
@@ -19,7 +16,7 @@ const flavorSchema = z.object({
 // GET: list all flavors (admin only)
 export async function GET(request: NextRequest) {
   const pin = request.nextUrl.searchParams.get("pin") || "";
-  if (!authorized(pin)) {
+  if (!isAdminPinValid(pin)) {
     return NextResponse.json({ error: "PIN incorrecto" }, { status: 401 });
   }
 
@@ -51,7 +48,7 @@ export async function GET(request: NextRequest) {
 // POST: upsert (create or update)
 export async function POST(request: NextRequest) {
   const parsed = flavorSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success || !authorized(parsed.data.pin)) {
+  if (!parsed.success || !isAdminPinValid(parsed.data.pin)) {
     return NextResponse.json(
       { error: parsed.success ? "PIN incorrecto" : "Datos inválidos" },
       { status: parsed.success ? 401 : 400 }
@@ -109,7 +106,7 @@ export async function DELETE(request: NextRequest) {
     id: z.string().uuid()
   }).safeParse(body);
 
-  if (!parsed.success || !authorized(parsed.data.pin)) {
+  if (!parsed.success || !isAdminPinValid(parsed.data.pin)) {
     return NextResponse.json(
       { error: parsed.success ? "PIN incorrecto" : "ID inválido" },
       { status: parsed.success ? 401 : 400 }

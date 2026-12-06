@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { getDbRpcPin, isAdminPinValid } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase/server";
 // Entry principal de pdfmake (API Node, sin VFS): fuentes estandar del PDF.
 // Se resuelve en runtime Node (ver serverExternalPackages en next.config.ts)
@@ -99,7 +100,7 @@ export async function GET(request: NextRequest) {
     period: request.nextUrl.searchParams.get("period") || "day"
   });
 
-  if (!parsed.success || parsed.data.pin !== process.env.STAFF_DEMO_PIN) {
+  if (!parsed.success || !isAdminPinValid(parsed.data.pin)) {
     return NextResponse.json({ error: "Acceso no autorizado" }, { status: 401 });
   }
 
@@ -114,15 +115,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Periodo inválido" }, { status: 400 });
   }
 
+  const rpcPin = getDbRpcPin();
   const supabase = createServerClient();
   const [reportResult, adjustmentsResult] = await Promise.all([
     supabase.rpc("admin_sales_report", {
-      p_pin: parsed.data.pin,
+      p_pin: rpcPin,
       p_from: from.toISOString(),
       p_to: to.toISOString()
     }),
     supabase.rpc("admin_cash_adjustments", {
-      p_pin: parsed.data.pin,
+      p_pin: rpcPin,
       p_from: from.toISOString(),
       p_to: to.toISOString()
     })

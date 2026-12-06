@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { getDbRpcPin, isAdminPinValid } from "@/lib/auth";
 import { normalizeDailyMenuConfig, serializeDailyMenuCourses } from "@/lib/daily-menu";
 import { createServerClient } from "@/lib/supabase/server";
 
@@ -30,18 +31,14 @@ const dailyMenuSchema = z.object({
   extras: z.array(dailyMenuExtra).max(12).optional().default([])
 });
 
-function authorized(pin: string) {
-  return Boolean(process.env.STAFF_DEMO_PIN) && pin === process.env.STAFF_DEMO_PIN;
-}
-
 export async function GET(request: NextRequest) {
   const pin = request.nextUrl.searchParams.get("pin") || "";
-  if (!authorized(pin)) {
+  if (!isAdminPinValid(pin)) {
     return NextResponse.json({ error: "PIN incorrecto" }, { status: 401 });
   }
 
   const supabase = createServerClient();
-  const { data, error } = await supabase.rpc("admin_daily_menu", { p_pin: pin });
+  const { data, error } = await supabase.rpc("admin_daily_menu", { p_pin: getDbRpcPin() });
   if (error) {
     console.error("admin_daily_menu failed", error.code, error.message);
     return NextResponse.json(
@@ -55,18 +52,18 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   const parsed = dailyMenuSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success || !authorized(parsed.data.pin)) {
+  if (!parsed.success || !isAdminPinValid(parsed.data.pin)) {
     return NextResponse.json(
       { error: parsed.success ? "PIN incorrecto" : "Revisa los datos del menú" },
       { status: parsed.success ? 401 : 400 }
     );
   }
 
-  const { pin, active, serviceDate, availableFrom, availableUntil, price, courses, extras } =
+  const { active, serviceDate, availableFrom, availableUntil, price, courses, extras } =
     parsed.data;
   const supabase = createServerClient();
   const { data, error } = await supabase.rpc("save_daily_menu", {
-    p_pin: pin,
+    p_pin: getDbRpcPin(),
     p_active: active,
     p_service_date: serviceDate,
     p_available_from: availableFrom,

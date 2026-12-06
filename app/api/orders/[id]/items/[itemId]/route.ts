@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { getDbRpcPin, isStaffPinValid } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase/server";
 
 export async function DELETE(
@@ -18,7 +19,7 @@ export async function DELETE(
     !z.string().uuid().safeParse(id).success ||
     !z.string().uuid().safeParse(itemId).success ||
     !parsed.success ||
-    parsed.data.pin !== process.env.STAFF_DEMO_PIN
+    !isStaffPinValid(parsed.data.pin)
   ) {
     return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
   }
@@ -27,7 +28,7 @@ export async function DELETE(
   const { data, error } = await supabase.rpc("remove_order_item", {
     p_order_id: id,
     p_order_item_id: itemId,
-    p_pin: parsed.data.pin
+    p_pin: getDbRpcPin()
   });
 
   if (error) {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { isStaffOrAdminPinValid } from "@/lib/auth";
 import { createAdminClient, createServerClient } from "@/lib/supabase/server";
 import type { Order, TableSession } from "@/lib/types";
 
@@ -61,7 +62,7 @@ export async function GET(request: NextRequest) {
 
   if (listActive === "active") {
     const pin = request.nextUrl.searchParams.get("pin") || "";
-    if (pin !== process.env.STAFF_DEMO_PIN) {
+    if (!isStaffOrAdminPinValid(pin)) {
       return NextResponse.json({ error: "Acceso no autorizado" }, { status: 401 });
     }
     const { data, error } = await supabase.rpc("get_active_sessions");
@@ -122,8 +123,7 @@ export async function POST(request: NextRequest) {
     });
     const existing = existingRaw as TableSession | null;
     if (existing?.id) {
-      const isStaff =
-        Boolean(process.env.STAFF_DEMO_PIN) && parsed.data.pin === process.env.STAFF_DEMO_PIN;
+      const isStaff = isStaffOrAdminPinValid(parsed.data.pin || "");
       if (isStaff || !hasRecentKitchenOrders(existing)) {
         await closeSessionById(existing.id);
       } else {

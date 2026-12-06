@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { getDbRpcPin, isStaffPinValid } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase/server";
 
 const statusSchema = z.enum([
@@ -41,24 +42,25 @@ export async function PATCH(
       paymentMethod: paymentMethodSchema.optional()
     })
     .safeParse(body);
-  if (!parsed.success || parsed.data.pin !== process.env.STAFF_DEMO_PIN) {
+  if (!parsed.success || !isStaffPinValid(parsed.data.pin)) {
     return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
   }
   const supabase = createServerClient();
   if (parsed.data.status === "delivered" && !parsed.data.paymentMethod) {
     return NextResponse.json({ error: "Selecciona efectivo o tarjeta" }, { status: 400 });
   }
+  const rpcPin = getDbRpcPin();
   const { data, error } =
     parsed.data.status === "delivered"
       ? await supabase.rpc("complete_order", {
           p_order_id: id,
           p_payment_method: parsed.data.paymentMethod,
-          p_pin: parsed.data.pin
+          p_pin: rpcPin
         })
       : await supabase.rpc("update_order_status", {
           p_order_id: id,
           p_status: parsed.data.status,
-          p_pin: parsed.data.pin
+          p_pin: rpcPin
         });
   if (error) {
     return NextResponse.json({ error: "No fue posible actualizar" }, { status: 503 });

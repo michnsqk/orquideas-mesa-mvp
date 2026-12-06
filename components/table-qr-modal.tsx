@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Download, Printer } from "lucide-react";
+import { Check, Copy, Download, Printer, Share2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 type TableEntry = { code: string; name?: string };
 
 /**
- * Modal estilo Apple para mostrar/imprimir/descargar el QR de una mesa.
- * La URL apunta a /mesa/[codigo]; maneja estados de carga y error.
+ * Modal estilo Apple + Pixel para mostrar/imprimir/descargar/compartir el QR de una mesa.
+ * La URL apunta a /mesa/[codigo].
  */
 export function TableQrModal({
   table,
@@ -22,14 +22,22 @@ export function TableQrModal({
 }) {
   const [image, setImage] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  const url = table ? `${appUrl}/mesa/${encodeURIComponent(table.code)}` : "";
+  const origin =
+    appUrl && !appUrl.includes("localhost")
+      ? appUrl
+      : typeof window !== "undefined"
+        ? window.location.origin
+        : appUrl;
+  const url = table ? `${origin.replace(/\/$/, "")}/mesa/${encodeURIComponent(table.code)}` : "";
 
   useEffect(() => {
     if (!table) {
       const id = setTimeout(() => {
         setImage(null);
         setFailed(false);
+        setCopied(false);
       }, 0);
       return () => clearTimeout(id);
     }
@@ -37,6 +45,7 @@ export function TableQrModal({
     const id = setTimeout(() => {
       setImage(null);
       setFailed(false);
+      setCopied(false);
     }, 0);
     QRCode.toDataURL(url, {
       errorCorrectionLevel: "H",
@@ -85,6 +94,17 @@ export function TableQrModal({
     win.document.close();
   }
 
+  function copyLink() {
+    if (!url) return;
+    void navigator.clipboard.writeText(url);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  }
+
+  const whatsappUrl = table
+    ? `https://wa.me/?text=${encodeURIComponent(`Menú digital Imperio · Mesa ${table.code}\n${url}`)}`
+    : "";
+
   return (
     <Dialog
       open={Boolean(table)}
@@ -92,52 +112,92 @@ export function TableQrModal({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-sm rounded-3xl p-6 text-center dark:bg-neutral-900 dark:text-neutral-100">
-        <DialogTitle className="font-display text-xl font-bold">
-          QR de la mesa {table?.code}
-        </DialogTitle>
-
-        {failed ? (
-          <p className="mt-6 rounded-2xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700 dark:bg-red-950/40 dark:text-red-400">
-            No se pudo generar el código QR. Intenta de nuevo.
-          </p>
-        ) : image ? (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={image}
-              alt={`Código QR de la mesa ${table?.code}`}
-              className="mx-auto mt-4 aspect-square w-64 rounded-2xl border border-neutral-200 bg-white p-2 dark:border-neutral-700"
-            />
-            <p className="mt-3 text-sm font-bold">
-              {table?.code}
-              {table?.name ? ` · ${table.name}` : ""}
+      <DialogContent
+        variant="sheet"
+        initialFocus={false}
+        showCloseButton={false}
+        overlayClassName="bg-black/45 backdrop-blur-[4px]"
+        className="gap-0 bg-[var(--paper)] p-0 text-[var(--ink)] dark:bg-neutral-900 dark:text-neutral-100"
+      >
+        <div className="flex items-center justify-between border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.08]">
+          <div className="text-left">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">
+              Código QR
             </p>
-            <p className="mt-1 break-all text-[10px] text-neutral-500 dark:text-neutral-400">
-              {url}
-            </p>
-          </>
-        ) : (
-          <div className="mx-auto mt-6 aspect-square w-64 animate-pulse rounded-2xl bg-neutral-200 dark:bg-neutral-800" />
-        )}
-
-        <div className="mt-6 flex justify-center gap-3">
+            <DialogTitle className="font-display text-2xl font-semibold tracking-[-0.025em]">
+              Mesa {table?.code}
+            </DialogTitle>
+          </div>
           <button
             type="button"
-            onClick={download}
-            disabled={!image}
-            className="inline-flex items-center gap-2 rounded-full bg-neutral-900 px-6 py-3 text-xs font-semibold text-white shadow-sm transition-all duration-200 active:scale-[0.98] disabled:opacity-40 dark:bg-white dark:text-neutral-900"
+            aria-label="Cerrar modal QR"
+            onClick={onClose}
+            className="focus-ring grid h-9 w-9 place-items-center rounded-full bg-black/[0.06] text-[var(--ink)] transition active:opacity-75 dark:bg-white/[0.1] dark:text-white"
           >
-            <Download size={15} /> Descargar QR
+            <X size={18} />
           </button>
-          <button
-            type="button"
-            onClick={print}
-            disabled={!image}
-            className="inline-flex items-center gap-2 rounded-full bg-neutral-900 px-6 py-3 text-xs font-semibold text-white shadow-sm transition-all duration-200 active:scale-[0.98] disabled:opacity-40 dark:bg-white dark:text-neutral-900"
-          >
-            <Printer size={15} /> Imprimir
-          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center">
+          {failed ? (
+            <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-700 dark:text-red-300">
+              No se pudo generar el código QR. Intenta de nuevo.
+            </p>
+          ) : image ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={image}
+                alt={`Código QR de la mesa ${table?.code}`}
+                className="mx-auto aspect-square w-56 rounded-2xl border border-black/[0.08] bg-white p-2.5 shadow-xs dark:border-white/15 sm:w-64"
+              />
+              <p className="mt-3 text-sm font-semibold">
+                Mesa {table?.code}
+                {table?.name ? ` · ${table.name}` : ""}
+              </p>
+              <p className="mt-1 break-all text-[11px] text-neutral-500 dark:text-neutral-400">
+                {url}
+              </p>
+            </>
+          ) : (
+            <div className="mx-auto aspect-square w-56 animate-pulse rounded-2xl bg-black/[0.06] dark:bg-white/10 sm:w-64" />
+          )}
+
+          <div className="mt-5 grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={download}
+              disabled={!image}
+              className="focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-neutral-950 px-4 text-xs font-semibold text-white transition active:opacity-80 disabled:opacity-40 dark:bg-white dark:text-neutral-950"
+            >
+              <Download size={15} /> Descargar QR
+            </button>
+            <button
+              type="button"
+              onClick={print}
+              disabled={!image}
+              className="focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-black/[0.06] px-4 text-xs font-semibold text-[var(--ink)] transition active:opacity-80 disabled:opacity-40 dark:bg-white/[0.1] dark:text-white"
+            >
+              <Printer size={15} /> Imprimir
+            </button>
+            <button
+              type="button"
+              onClick={copyLink}
+              disabled={!url}
+              className="focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-black/[0.06] px-4 text-xs font-semibold text-[var(--ink)] transition active:opacity-80 disabled:opacity-40 dark:bg-white/[0.1] dark:text-white"
+            >
+              {copied ? <Check size={15} /> : <Copy size={15} />}
+              {copied ? "Copiado" : "Copiar enlace"}
+            </button>
+            <a
+              href={whatsappUrl || "#"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 text-xs font-semibold text-white transition active:opacity-80"
+            >
+              <Share2 size={15} /> WhatsApp
+            </a>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

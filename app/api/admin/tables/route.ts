@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { getDbRpcPin, isAdminPinValid } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase/server";
 
 const tableSchema = z.object({
@@ -10,18 +11,14 @@ const tableSchema = z.object({
   active: z.boolean().optional()
 });
 
-function authorized(pin: string) {
-  return Boolean(process.env.STAFF_DEMO_PIN) && pin === process.env.STAFF_DEMO_PIN;
-}
-
 export async function GET(request: NextRequest) {
   const pin = request.nextUrl.searchParams.get("pin") || "";
-  if (!authorized(pin)) {
+  if (!isAdminPinValid(pin)) {
     return NextResponse.json({ error: "PIN incorrecto" }, { status: 401 });
   }
 
   const supabase = createServerClient();
-  const { data, error } = await supabase.rpc("admin_tables", { p_pin: pin });
+  const { data, error } = await supabase.rpc("admin_tables", { p_pin: getDbRpcPin() });
 
   if (error) {
     console.error("admin_tables failed", error.code, error.message);
@@ -39,7 +36,7 @@ export async function DELETE(request: NextRequest) {
     .object({ pin: z.string().min(1).max(20), id: z.string().uuid() })
     .safeParse(body);
 
-  if (!parsed.success || !authorized(parsed.data.pin)) {
+  if (!parsed.success || !isAdminPinValid(parsed.data.pin)) {
     return NextResponse.json(
       { error: parsed.success ? "PIN incorrecto" : "Solicitud inválida" },
       { status: parsed.success ? 401 : 400 }
@@ -48,7 +45,7 @@ export async function DELETE(request: NextRequest) {
 
   const supabase = createServerClient();
   const { data, error } = await supabase.rpc("delete_admin_table", {
-    p_pin: parsed.data.pin,
+    p_pin: getDbRpcPin(),
     p_table_id: parsed.data.id,
   });
 
@@ -82,7 +79,7 @@ export async function POST(request: NextRequest) {
     .object({ pin: z.string().min(1).max(20), table: tableSchema })
     .safeParse(body);
 
-  if (!parsed.success || !authorized(parsed.data.pin)) {
+  if (!parsed.success || !isAdminPinValid(parsed.data.pin)) {
     return NextResponse.json(
       { error: parsed.success ? "PIN incorrecto" : "Datos de mesa inválidos" },
       { status: parsed.success ? 401 : 400 }
@@ -91,7 +88,7 @@ export async function POST(request: NextRequest) {
 
   const supabase = createServerClient();
   const { data, error } = await supabase.rpc("save_admin_table", {
-    p_pin: parsed.data.pin,
+    p_pin: getDbRpcPin(),
     p_table: parsed.data.table
   });
 

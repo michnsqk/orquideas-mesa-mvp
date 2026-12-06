@@ -4,28 +4,28 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
+  Banknote,
   ChefHat,
+  CreditCard,
   ExternalLink,
   HandPlatter,
+  LayoutGrid,
   QrCode,
   Receipt,
   RefreshCw,
   RotateCcw,
   ShoppingBag,
+  Tag,
   TrendingUp,
-  Users
+  Users,
+  UtensilsCrossed,
+  Wallet
 } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { toastError, toastSuccess } from "@/components/ui/toast";
 import { money } from "@/lib/menu";
+import { getSalesRange } from "@/lib/sales-range";
 import type { RestaurantTable, SalesReport, TableSession } from "@/lib/types";
-
-function todayIsoMexicoCity(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Mexico_City",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit"
-  }).format(new Date());
-}
 
 export function AdminOverview({
   pin,
@@ -42,16 +42,16 @@ export function AdminOverview({
   const [tables, setTables] = useState<RestaurantTable[]>([]);
   const [sessions, setSessions] = useState<TableSession[]>([]);
   const [loading, setLoading] = useState(true);
-  const [resettingTable, setResettingTable] = useState<string | null>(null);
-  const [notice, setNotice] = useState("");
+  const [resetConfirmTable, setResetConfirmTable] = useState<string | null>(null);
+  const [resetBusy, setResetBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const today = todayIsoMexicoCity();
+    const { from, to } = getSalesRange("day");
     try {
       const [salesRes, tablesRes, sessionsRes] = await Promise.all([
         fetch(
-          `/api/admin/sales?pin=${encodeURIComponent(pin)}&from=${today}&to=${today}`,
+          `/api/admin/sales?pin=${encodeURIComponent(pin)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
           { cache: "no-store" }
         ),
         fetch(`/api/admin/tables?pin=${encodeURIComponent(pin)}`, { cache: "no-store" }),
@@ -86,39 +86,50 @@ export function AdminOverview({
     };
   }, [load]);
 
-  async function resetTableAccount(tableCode: string) {
-    if (
-      !window.confirm(
-        `¿Cerrar y reiniciar a $0 la cuenta abierta de la Mesa ${tableCode}? Los nuevos escaneos QR comenzarán en cuenta nueva.`
-      )
-    ) {
-      return;
-    }
-    setResettingTable(tableCode);
-    setNotice("");
+  async function confirmResetAccount() {
+    if (!resetConfirmTable) return;
+    const targetCode = resetConfirmTable;
+    setResetBusy(true);
     try {
       const res = await fetch("/api/sessions", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ tableCode, forceNew: true, pin })
+        body: JSON.stringify({ tableCode: targetCode, forceNew: true, pin })
       });
       if (res.ok) {
-        setNotice(`Cuenta de Mesa ${tableCode} reiniciada a $0.`);
+        toastSuccess(`Cuenta de Mesa ${targetCode} reiniciada a $0.`);
+        setResetConfirmTable(null);
         await load();
       } else {
-        setNotice(`No fue posible reiniciar la Mesa ${tableCode}.`);
+        const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+        toastError(payload?.error || `No fue posible reiniciar la Mesa ${targetCode}.`);
       }
+    } catch {
+      toastError(`Error de conexión al reiniciar Mesa ${targetCode}.`);
     } finally {
-      setResettingTable(null);
+      setResetBusy(false);
     }
   }
 
+  const openSessionCodes = new Set(
+    sessions
+      .filter((s) => (s.orders || []).some((o) => o.status !== "cancelled"))
+      .map((s) => s.tableCode)
+  );
   const activeTablesList = tables.filter((t) => t.active);
   const occupiedCount = activeTablesList.filter(
-    (t) => (t.orderCount ?? 0) > 0 || (t.tableTotal ?? 0) > 0
+    (t) => (t.orderCount ?? 0) > 0 || (t.tableTotal ?? 0) > 0 || openSessionCodes.has(t.code)
   ).length;
   const topProducts = (sales?.topProducts ?? []).slice(0, 5);
   const maxQty = Math.max(...topProducts.map((p) => p.quantity), 1);
+
+  const cashSales = sales?.summary.cashSales ?? 0;
+  const cardSales = sales?.summary.cardSales ?? 0;
+  const unassignedSales = sales?.summary.unassignedSales ?? 0;
+  const paymentSum = cashSales + cardSales + unassignedSales;
+  const cashPct = paymentSum > 0 ? Math.round((cashSales / paymentSum) * 100) : 0;
+  const cardPct = paymentSum > 0 ? Math.round((cardSales / paymentSum) * 100) : 0;
+  const unassignedPct = paymentSum > 0 ? Math.max(0, 100 - cashPct - cardPct) : 0;
 
   return (
     <div className="space-y-6">
@@ -138,22 +149,16 @@ export function AdminOverview({
         <button
           type="button"
           onClick={() => void load()}
-          className="focus-ring inline-flex items-center gap-2 rounded-full bg-[var(--paper)] px-4 py-2.5 text-xs font-semibold text-[var(--ink)] shadow-xs ring-1 ring-black/[0.07] transition active:opacity-80 dark:bg-neutral-900 dark:text-neutral-100 dark:ring-white/10"
+          className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--paper)] px-4 py-2.5 text-xs font-semibold text-[var(--ink)] shadow-xs ring-1 ring-black/[0.07] transition active:opacity-80 dark:bg-neutral-900 dark:text-neutral-100 dark:ring-white/10"
         >
           <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
           Actualizar
         </button>
       </div>
 
-      {notice && (
-        <div className="rounded-2xl bg-emerald-500/12 px-4 py-3 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-500/25 dark:text-emerald-200">
-          {notice}
-        </div>
-      )}
-
       {/* 4 KPI Cards (Apple Health / Material You) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-[1.6rem] bg-[var(--paper)] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10">
+        <div className="rounded-[1.6rem] bg-[var(--paper)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10 sm:p-5">
           <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
             <span className="text-xs font-semibold">Ventas de hoy</span>
             <TrendingUp size={16} />
@@ -166,7 +171,7 @@ export function AdminOverview({
           </p>
         </div>
 
-        <div className="rounded-[1.6rem] bg-[var(--paper)] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10">
+        <div className="rounded-[1.6rem] bg-[var(--paper)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10 sm:p-5">
           <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
             <span className="text-xs font-semibold">Ticket promedio</span>
             <Receipt size={16} />
@@ -179,7 +184,7 @@ export function AdminOverview({
           </p>
         </div>
 
-        <div className="rounded-[1.6rem] bg-[var(--paper)] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10">
+        <div className="rounded-[1.6rem] bg-[var(--paper)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10 sm:p-5">
           <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
             <span className="text-xs font-semibold">Mesas ocupadas</span>
             <Users size={16} />
@@ -192,7 +197,7 @@ export function AdminOverview({
           </p>
         </div>
 
-        <div className="rounded-[1.6rem] bg-[var(--paper)] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10">
+        <div className="rounded-[1.6rem] bg-[var(--paper)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10 sm:p-5">
           <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
             <span className="text-xs font-semibold">Catálogo activo</span>
             <Activity size={16} />
@@ -205,6 +210,142 @@ export function AdminOverview({
           </p>
         </div>
       </div>
+
+      {/* Mix de pago de hoy */}
+      <section className="rounded-[1.75rem] bg-[var(--paper)] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-semibold tracking-[-0.02em] sm:text-xl">
+              Mix de pago de hoy
+            </h2>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              Proporción entre efectivo y tarjeta en pedidos entregados hoy.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateTab("sales")}
+            className="focus-ring rounded-full bg-black/[0.04] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] transition active:opacity-80 dark:bg-white/[0.08] dark:text-neutral-100"
+          >
+            Ver corte
+          </button>
+        </div>
+
+        <div className="mt-4 h-3 w-full overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08]">
+          {paymentSum > 0 && (
+            <div className="flex h-full w-full">
+              {cashPct > 0 && (
+                <div
+                  className="h-full bg-emerald-500 transition-all"
+                  style={{ width: `${cashPct}%` }}
+                  aria-label={`Efectivo ${cashPct}%`}
+                />
+              )}
+              {cardPct > 0 && (
+                <div
+                  className="h-full bg-sky-500 transition-all"
+                  style={{ width: `${cardPct}%` }}
+                  aria-label={`Tarjeta ${cardPct}%`}
+                />
+              )}
+              {unassignedPct > 0 && (
+                <div
+                  className="h-full bg-neutral-400/70 transition-all dark:bg-neutral-500"
+                  style={{ width: `${unassignedPct}%` }}
+                  aria-label={`Sin método ${unassignedPct}%`}
+                />
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          <div className="flex items-center justify-between gap-2 rounded-2xl bg-black/[0.03] px-3.5 py-2.5 dark:bg-white/[0.04]">
+            <span className="flex items-center gap-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300">
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+              <Banknote size={14} className="text-emerald-600 dark:text-emerald-400" />
+              Efectivo
+            </span>
+            <span className="text-xs font-bold tabular-nums">
+              {money(cashSales)} <span className="font-normal text-neutral-400">({cashPct}%)</span>
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-2xl bg-black/[0.03] px-3.5 py-2.5 dark:bg-white/[0.04]">
+            <span className="flex items-center gap-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300">
+              <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
+              <CreditCard size={14} className="text-sky-600 dark:text-sky-400" />
+              Tarjeta
+            </span>
+            <span className="text-xs font-bold tabular-nums">
+              {money(cardSales)} <span className="font-normal text-neutral-400">({cardPct}%)</span>
+            </span>
+          </div>
+
+          {unassignedSales > 0 && (
+            <div className="col-span-2 flex items-center justify-between gap-2 rounded-2xl bg-black/[0.03] px-3.5 py-2.5 dark:bg-white/[0.04] sm:col-span-1">
+              <span className="flex items-center gap-2 text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+                <span className="h-2.5 w-2.5 rounded-full bg-neutral-400" />
+                Sin asignar
+              </span>
+              <span className="text-xs font-bold tabular-nums">
+                {money(unassignedSales)}{" "}
+                <span className="font-normal text-neutral-400">({unassignedPct}%)</span>
+              </span>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Acciones rápidas de administración (1 toque) */}
+      <section className="space-y-2.5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+          Acciones rápidas
+        </p>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {[
+            {
+              tab: "daily",
+              label: "Comida corrida",
+              hint: "Menú y horarios de hoy",
+              icon: UtensilsCrossed
+            },
+            {
+              tab: "promos",
+              label: "Nueva promo",
+              hint: "Descuentos del día",
+              icon: Tag
+            },
+            {
+              tab: "tables",
+              label: "Gestionar mesas",
+              hint: "Mapa, QR y cuentas",
+              icon: LayoutGrid
+            },
+            {
+              tab: "sales",
+              label: "Corte de caja",
+              hint: "Movimientos y CSV/PDF",
+              icon: Wallet
+            }
+          ].map(({ tab: targetTab, label, hint, icon: Icon }) => (
+            <button
+              key={targetTab}
+              type="button"
+              onClick={() => onNavigateTab(targetTab)}
+              className="focus-ring flex flex-col items-start gap-2 rounded-[1.4rem] bg-[var(--paper)] p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.06] transition hover:ring-black/15 active:opacity-80 dark:bg-neutral-900 dark:ring-white/10"
+            >
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-black/[0.05] text-[var(--ink)] dark:bg-white/[0.08] dark:text-white">
+                <Icon size={17} />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[var(--ink)]">{label}</p>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">{hint}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
 
       {/* Cuentas abiertas en mesas + Top platillos */}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -262,12 +403,12 @@ export function AdminOverview({
                       <strong className="text-base font-bold tabular-nums">{money(total)}</strong>
                       <button
                         type="button"
-                        disabled={resettingTable === sess.tableCode}
-                        onClick={() => void resetTableAccount(sess.tableCode)}
-                        className="focus-ring inline-flex items-center gap-1.5 rounded-full bg-neutral-950 px-3 py-1.5 text-xs font-semibold text-white transition active:opacity-80 disabled:opacity-50 dark:bg-white dark:text-neutral-950"
+                        disabled={resetBusy && resetConfirmTable === sess.tableCode}
+                        onClick={() => setResetConfirmTable(sess.tableCode)}
+                        className="focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-full bg-neutral-950 px-3 py-1.5 text-xs font-semibold text-white transition active:opacity-80 disabled:opacity-50 dark:bg-white dark:text-neutral-950"
                       >
                         <RotateCcw size={12} />
-                        {resettingTable === sess.tableCode ? "Limpiando…" : "Reiniciar $0"}
+                        Reiniciar $0
                       </button>
                     </div>
                   </li>
@@ -348,6 +489,46 @@ export function AdminOverview({
           </Link>
         ))}
       </div>
+
+      {/* Confirmación de reinicio a $0 */}
+      <Dialog
+        open={Boolean(resetConfirmTable)}
+        onOpenChange={(open) => {
+          if (!open && !resetBusy) setResetConfirmTable(null);
+        }}
+      >
+        <DialogContent
+          initialFocus={false}
+          showCloseButton={false}
+          overlayClassName="bg-black/45 backdrop-blur-[4px]"
+          className="rounded-3xl bg-[var(--paper)] p-6 text-[var(--ink)] dark:bg-neutral-900 dark:text-neutral-100"
+        >
+          <DialogTitle className="font-display text-xl font-semibold">
+            ¿Reiniciar Mesa {resetConfirmTable} a $0?
+          </DialogTitle>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+            Se cerrará la cuenta abierta actual para que los nuevos escaneos QR comiencen en cuenta nueva.
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              disabled={resetBusy}
+              onClick={() => setResetConfirmTable(null)}
+              className="focus-ring min-h-11 rounded-full bg-black/[0.06] px-4 text-xs font-semibold text-[var(--ink)] transition active:opacity-80 disabled:opacity-50 dark:bg-white/10 dark:text-white"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={resetBusy}
+              onClick={() => void confirmResetAccount()}
+              className="focus-ring min-h-11 rounded-full bg-neutral-950 px-4 text-xs font-semibold text-white transition active:opacity-80 disabled:opacity-50 dark:bg-white dark:text-neutral-950"
+            >
+              {resetBusy ? "Limpiando…" : "Sí, reiniciar $0"}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

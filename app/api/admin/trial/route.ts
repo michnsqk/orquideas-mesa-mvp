@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { isAdminPinValid } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
-
-function authorized(pin: string) {
-  return Boolean(process.env.STAFF_DEMO_PIN) && pin === process.env.STAFF_DEMO_PIN;
-}
 
 const extendSchema = z.object({
   pin: z.string().min(1).max(20),
@@ -16,10 +13,10 @@ const DEFAULT_RESTAURANT_ID = "00000000-0000-0000-0000-000000000001";
 
 // POST: extiende el periodo de prueba vía el RPC extend_trial (service_role).
 // El RPC está restringido a service_role en la base; esta ruta agrega el gate
-// de PIN del panel admin (STAFF_DEMO_PIN).
+// de PIN exclusivo del panel admin (ADMIN_PIN / 1507).
 export async function POST(request: NextRequest) {
   const parsed = extendSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success || !authorized(parsed.data.pin)) {
+  if (!parsed.success || !isAdminPinValid(parsed.data.pin)) {
     return NextResponse.json(
       { error: parsed.success ? "PIN incorrecto" : "Datos inválidos" },
       { status: parsed.success ? 401 : 400 }

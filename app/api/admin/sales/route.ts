@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { getDbRpcPin, isAdminPinValid } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase/server";
 
 const querySchema = z.object({
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
     to: request.nextUrl.searchParams.get("to")
   });
 
-  if (!parsed.success || parsed.data.pin !== process.env.STAFF_DEMO_PIN) {
+  if (!parsed.success || !isAdminPinValid(parsed.data.pin)) {
     return NextResponse.json({ error: "Acceso no autorizado" }, { status: 401 });
   }
 
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
 
   const supabase = createServerClient();
   const { data, error } = await supabase.rpc("admin_sales_report", {
-    p_pin: parsed.data.pin,
+    p_pin: getDbRpcPin(),
     p_from: from.toISOString(),
     p_to: to.toISOString()
   });

@@ -568,7 +568,7 @@ function StaffBoard({ role }: { role: StaffRole }) {
               onChange={(event) => setPin(event.target.value)}
             />
           </label>
-          <button className="focus-ring mt-4 h-14 w-full rounded-full bg-neutral-900 text-sm font-semibold text-white shadow-sm transition-all duration-200 active:scale-[0.98] dark:bg-white dark:text-neutral-900">
+          <button className="focus-ring mt-4 h-14 w-full rounded-full bg-neutral-900 text-sm font-semibold text-white shadow-sm transition-all duration-200 active:opacity-85 dark:bg-white dark:text-neutral-900">
             Abrir tablero
           </button>
         </form>
@@ -620,7 +620,7 @@ function StaffBoard({ role }: { role: StaffRole }) {
               </button>
             )}
             <button
-              className={`focus-ring inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold shadow-sm transition-all active:scale-95 ${
+              className={`focus-ring inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold shadow-sm transition-all active:opacity-80 ${
                 sound
                   ? "bg-[var(--green)] text-white"
                   : "border border-neutral-200 bg-white text-neutral-800 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200"
@@ -813,7 +813,7 @@ function StaffBoard({ role }: { role: StaffRole }) {
               return (
                 <>
                   <button
-                    className={`focus-ring rounded-full px-4 py-2 text-xs transition-all duration-200 active:scale-95 ${
+                    className={`focus-ring rounded-full px-4 py-2 text-xs transition-all duration-200 active:opacity-80 ${
                       !tableFilter
                         ? "bg-neutral-900 text-white shadow-sm dark:bg-white dark:text-neutral-900"
                         : "border border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200"
@@ -825,7 +825,7 @@ function StaffBoard({ role }: { role: StaffRole }) {
                   {tables.map((t) => (
                     <button
                       key={t}
-                      className={`focus-ring rounded-full px-4 py-2 text-xs transition-all duration-200 active:scale-95 ${
+                      className={`focus-ring rounded-full px-4 py-2 text-xs transition-all duration-200 active:opacity-80 ${
                         tableFilter === t
                           ? "bg-neutral-900 text-white shadow-sm dark:bg-white dark:text-neutral-900"
                           : "border border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200"
@@ -855,7 +855,7 @@ function StaffBoard({ role }: { role: StaffRole }) {
             <option value="ready">Listos</option>
           </select>
           <button
-            className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-full border border-neutral-200 bg-white px-4 text-xs font-semibold text-neutral-800 shadow-sm transition-all active:scale-95 disabled:opacity-60 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200"
+            className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-full border border-neutral-200 bg-white px-4 text-xs font-semibold text-neutral-800 shadow-sm transition-all active:opacity-80 disabled:opacity-60 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200"
             disabled={syncing}
             onClick={() => void loadOrders(pin)}
           >
@@ -864,7 +864,7 @@ function StaffBoard({ role }: { role: StaffRole }) {
           </button>
           {role === "waiter" && (
             <button
-              className={`focus-ring inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-xs font-semibold shadow-sm transition-all active:scale-95 ${
+              className={`focus-ring inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-xs font-semibold shadow-sm transition-all active:opacity-80 ${
                 groupByTable
                   ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
                   : "border border-neutral-200 bg-white text-neutral-800 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200"
@@ -910,7 +910,7 @@ function StaffBoard({ role }: { role: StaffRole }) {
                 </div>
                 {role === "kitchen" && column.id === "new" && columnOrders.length > 0 && (
                   <button
-                    className="focus-ring mt-2 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-neutral-900 px-3 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-neutral-800 active:scale-95 dark:bg-white dark:text-neutral-900"
+                    className="focus-ring mt-2 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-neutral-900 px-3 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-neutral-800 active:opacity-80 dark:bg-white dark:text-neutral-900"
                     onClick={async () => {
                       if (!window.confirm(`¿Iniciar preparación de los ${columnOrders.length} pedidos nuevos?`)) return;
                       for (const o of columnOrders) {
@@ -978,7 +978,6 @@ function StaffBoard({ role }: { role: StaffRole }) {
             orders={filtered}
             now={now}
             onStatus={changeStatus}
-            onRemoveItem={removeItem}
             onViewSession={(sessionId, tableCode) => setSessionView({ sessionId, tableCode })}
           />
         )}
@@ -1156,13 +1155,13 @@ function KitchenCard({
             </p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button
-                className="focus-ring min-h-14 rounded-2xl bg-[var(--green)] px-3 text-base font-bold text-white transition active:scale-95"
+                className="focus-ring min-h-14 rounded-2xl bg-[var(--green)] px-3 text-base font-bold text-white transition active:opacity-80"
                 onClick={() => onStatus(order, "delivered", "cash")}
               >
                 Efectivo
               </button>
               <button
-                className="focus-ring min-h-14 rounded-2xl bg-neutral-900 px-3 text-base font-bold text-white transition active:scale-95 dark:bg-white dark:text-neutral-900"
+                className="focus-ring min-h-14 rounded-2xl bg-neutral-900 px-3 text-base font-bold text-white transition active:opacity-80 dark:bg-white dark:text-neutral-900"
                 onClick={() => onStatus(order, "delivered", "card")}
               >
                 Tarjeta
@@ -1171,7 +1170,7 @@ function KitchenCard({
           </div>
         ) : action ? (
           <button
-            className="focus-ring mt-4 min-h-14 w-full rounded-2xl bg-neutral-900 px-4 text-base font-bold text-white shadow-md transition hover:bg-neutral-800 active:scale-95 dark:bg-white dark:text-neutral-900"
+            className="focus-ring mt-4 min-h-14 w-full rounded-2xl bg-neutral-900 px-4 text-base font-bold text-white shadow-md transition hover:bg-neutral-800 active:opacity-80 dark:bg-white dark:text-neutral-900"
             onClick={() => onStatus(order, action.status)}
           >
             {action.label}
@@ -1179,7 +1178,7 @@ function KitchenCard({
         ) : null}
         {role === "waiter" && ["sent", "accepted", "preparing", "ready"].includes(order.status) && (
           <button
-            className="focus-ring mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-full text-sm font-bold text-red-700 transition active:scale-95 dark:text-red-400"
+            className="focus-ring mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-full text-sm font-bold text-red-700 transition active:opacity-80 dark:text-red-400"
             onClick={() => onStatus(order, "cancelled")}
           >
             <XCircle size={15} /> Cancelar pedido completo
@@ -1187,7 +1186,7 @@ function KitchenCard({
         )}
         {role === "waiter" && order.sessionId && (
           <button
-            className="focus-ring mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-neutral-100 px-4 text-sm font-bold text-neutral-800 transition hover:bg-neutral-200 active:scale-95 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+            className="focus-ring mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-neutral-100 px-4 text-sm font-bold text-neutral-800 transition hover:bg-neutral-200 active:opacity-80 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
             onClick={onViewSession}
           >
             <Search size={15} /> Ver cuenta de mesa
@@ -1476,13 +1475,11 @@ function TableGroupedView({
   orders,
   now,
   onStatus,
-  onRemoveItem,
   onViewSession
 }: {
   orders: Order[];
   now: number;
   onStatus: (order: Order, status: OrderStatus, paymentMethod?: PaymentMethod) => void;
-  onRemoveItem: (order: Order, itemId: string) => void;
   onViewSession: (sessionId: string, tableCode: string) => void;
 }) {
   const grouped = useMemo(() => {
@@ -1498,60 +1495,101 @@ function TableGroupedView({
 
   if (grouped.length === 0) {
     return (
-      <div className="animate-fade-in rounded-2xl border border-dashed border-neutral-200 py-12 text-center dark:border-neutral-700">
-        <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-neutral-100 dark:bg-neutral-800"><HandPlatter size={26} className="text-neutral-700 dark:text-neutral-300" /></div>
-        <p className="font-bold text-neutral-900 dark:text-white">Sin pedidos activos</p>
+      <div className="animate-fade-in rounded-[1.75rem] border border-dashed border-black/15 py-12 text-center dark:border-white/15">
+        <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-black/[0.05] dark:bg-white/[0.08]">
+          <HandPlatter size={26} className="text-neutral-700 dark:text-neutral-300" />
+        </div>
+        <p className="font-semibold text-[var(--ink)]">Sin pedidos activos</p>
       </div>
     );
   }
 
   return (
-    <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="mt-4 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
       {grouped.map(([tableCode, tableOrders]) => {
         const total = tableOrders.reduce((s, o) => s + o.total, 0);
         const readyCount = tableOrders.filter((o) => o.status === "ready").length;
         return (
-          <article key={tableCode} className="glass-card overflow-hidden rounded-2xl">
-            <div className="flex items-center justify-between bg-[var(--charcoal)] px-4 py-3 text-white">
+          <article
+            key={tableCode}
+            className="flex flex-col overflow-hidden rounded-[1.6rem] bg-[var(--paper)] shadow-[0_1px_3px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.07] dark:bg-neutral-900 dark:ring-white/10"
+          >
+            <div className="flex items-center justify-between border-b border-black/[0.06] bg-black/[0.03] px-4 py-3.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
               <div>
-                <p className="text-xs text-[#d9c17f]">
-                  {tableCode === "LLEVAR" ? "Llevar 🥡" : "Mesa"}
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">
+                  {tableCode === "LLEVAR" ? "Para llevar" : "Mesa"}
                 </p>
-                <strong className="font-display text-2xl">{tableCode === "LLEVAR" ? "🥡" : tableCode}</strong>
+                <strong className="font-display text-2xl font-bold tracking-[-0.02em]">
+                  {tableCode === "LLEVAR" ? "🥡 Mostrador" : tableCode}
+                </strong>
               </div>
               <div className="text-right">
-                <strong className="text-lg">{money(total)}</strong>
-                <p className="text-xs font-medium text-white/80">{tableOrders.length} pedidos · {readyCount} listos</p>
+                <strong className="text-lg font-bold tabular-nums">{money(total)}</strong>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                  {tableOrders.length} ped. · {readyCount} listos
+                </p>
               </div>
             </div>
-            <div className="divide-y divide-[var(--line)]/40 p-3">
+            <div className="flex-1 divide-y divide-black/[0.06] px-4 py-1 dark:divide-white/[0.08]">
               {tableOrders.map((order) => {
                 const minutes = orderAgeMinutes(order, now);
                 const urgency = urgencyLevel(order, now);
                 return (
-                  <div key={order.id} className="flex items-center gap-3 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">{order.folio}</span>
-                        <StatusPill status={order.status} />
+                  <div key={order.id} className="py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-bold text-[var(--ink)]">{order.folio}</span>
+                          {order.customerName && (
+                            <span className="rounded-full bg-black/[0.06] px-2 py-0.5 text-[10px] font-semibold dark:bg-white/10">
+                              👤 {order.customerName}
+                            </span>
+                          )}
+                          <StatusPill status={order.status} />
+                        </div>
+                        <p className="mt-1 truncate text-xs text-neutral-500 dark:text-neutral-400">
+                          {order.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}
+                        </p>
                       </div>
-                      <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
-                        {order.items.map((i) => `${i.quantity}× ${i.name}`).join(", ").slice(0, 80)}
-                      </p>
+                      <div className="shrink-0 text-right">
+                        <strong className="block text-sm tabular-nums">{money(order.total)}</strong>
+                        <p
+                          className={`text-xs font-semibold tabular-nums ${
+                            urgency !== "normal"
+                              ? "text-[#c2410c] dark:text-orange-400"
+                              : "text-neutral-500 dark:text-neutral-400"
+                          }`}
+                        >
+                          {minutes} min
+                        </p>
+                      </div>
                     </div>
-                    <div className="shrink-0 text-right">
-                      <strong className="text-sm">{money(order.total)}</strong>
-                      <p className={`text-xs font-bold ${urgency !== "normal" ? "text-[#c2410c] dark:text-orange-400" : "text-neutral-600 dark:text-neutral-400"}`}>
-                        {minutes} min
-                      </p>
-                    </div>
+                    {order.status === "ready" && (
+                      <div className="mt-2 grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onStatus(order, "delivered", "cash")}
+                          className="focus-ring min-h-9 rounded-full bg-emerald-600 px-3 text-xs font-semibold text-white transition active:opacity-80"
+                        >
+                          Cobrar Efectivo
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onStatus(order, "delivered", "card")}
+                          className="focus-ring min-h-9 rounded-full bg-neutral-950 px-3 text-xs font-semibold text-white transition active:opacity-80 dark:bg-white dark:text-neutral-950"
+                        >
+                          Cobrar Tarjeta
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
             {tableOrders.some((o) => o.sessionId) && (
               <button
-                className="focus-ring flex min-h-10 w-full items-center justify-center gap-1 rounded-b-2xl bg-neutral-100 text-xs font-bold text-neutral-800 transition hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                type="button"
+                className="focus-ring flex min-h-11 w-full items-center justify-center gap-1.5 border-t border-black/[0.06] bg-black/[0.03] text-xs font-semibold text-[var(--ink)] transition hover:bg-black/[0.06] active:opacity-80 dark:border-white/[0.08] dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
                 onClick={() => {
                   const sessionOrder = tableOrders.find((o) => o.sessionId);
                   if (sessionOrder?.sessionId) onViewSession(sessionOrder.sessionId, tableCode);
