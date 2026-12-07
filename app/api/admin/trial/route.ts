@@ -13,7 +13,7 @@ const DEFAULT_RESTAURANT_ID = "00000000-0000-0000-0000-000000000001";
 
 // POST: extiende el periodo de prueba vía el RPC extend_trial (service_role).
 // El RPC está restringido a service_role en la base; esta ruta agrega el gate
-// de PIN exclusivo del panel admin (ADMIN_PIN / 1507).
+// de PIN exclusivo del panel admin (ADMIN_PIN).
 export async function POST(request: NextRequest) {
   const parsed = extendSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || !isAdminPinValid(parsed.data.pin)) {

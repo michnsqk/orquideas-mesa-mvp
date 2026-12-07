@@ -18,30 +18,25 @@ afterEach(() => {
   else process.env.STAFF_DEMO_PIN = originalStaffPin;
 });
 
-describe("PIN auth separation (Admin 1507 vs Staff 2026)", () => {
-  it("uses 1507 for admin and 2026 for staff by default", () => {
+describe("PIN auth separation (Admin vs Staff)", () => {
+  it("fails closed when env vars are missing", () => {
     delete process.env.ADMIN_PIN;
     delete process.env.STAFF_DEMO_PIN;
 
-    expect(getAdminPin()).toBe("1507");
-    expect(getStaffPin()).toBe("2026");
-    expect(getDbRpcPin()).toBe("2026");
+    expect(getAdminPin()).toBe("");
+    expect(getStaffPin()).toBe("");
+    expect(getDbRpcPin()).toBe("");
 
-    expect(isAdminPinValid("1507")).toBe(true);
-    expect(isAdminPinValid("2026")).toBe(false);
-
-    expect(isStaffPinValid("2026")).toBe(true);
-    expect(isStaffPinValid("1507")).toBe(false);
-
-    expect(isStaffOrAdminPinValid("1507")).toBe(true);
-    expect(isStaffOrAdminPinValid("2026")).toBe(true);
+    expect(isAdminPinValid("9911")).toBe(false);
+    expect(isStaffPinValid("4455")).toBe(false);
+    expect(isStaffOrAdminPinValid("9911")).toBe(false);
   });
 
   it("rejects empty inputs and PINs with whitespace", () => {
     delete process.env.ADMIN_PIN;
     delete process.env.STAFF_DEMO_PIN;
 
-    for (const invalid of ["", " 1507", "1507 ", " 2026 ", "0000", "15070"]) {
+    for (const invalid of ["", " 9911", "9911 ", " 4455 ", "0000", "99110"]) {
       expect(isAdminPinValid(invalid)).toBe(false);
       expect(isStaffPinValid(invalid)).toBe(false);
       expect(isStaffOrAdminPinValid(invalid)).toBe(false);
@@ -57,9 +52,9 @@ describe("PIN auth separation (Admin 1507 vs Staff 2026)", () => {
     expect(getDbRpcPin()).toBe("4455");
 
     expect(isAdminPinValid("9911")).toBe(true);
-    expect(isAdminPinValid("1507")).toBe(false);
+    expect(isAdminPinValid("4455")).toBe(false);
     expect(isStaffPinValid("4455")).toBe(true);
-    expect(isStaffPinValid("2026")).toBe(false);
+    expect(isStaffPinValid("9911")).toBe(false);
     expect(isStaffOrAdminPinValid("9911")).toBe(true);
     expect(isStaffOrAdminPinValid("4455")).toBe(true);
   });

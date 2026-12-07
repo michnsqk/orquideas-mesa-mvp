@@ -9,14 +9,14 @@ function safeEqualPin(input: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-/** PIN del personal operativo (cocina y meseros). */
+/** PIN del personal operativo (cocina y meseros). Sin fallback: si falta la variable, ningún PIN es válido. */
 export function getStaffPin(): string {
-  return (process.env.STAFF_DEMO_PIN || "2026").trim();
+  return (process.env.STAFF_DEMO_PIN || "").trim();
 }
 
-/** PIN exclusivo de administración. */
+/** PIN exclusivo de administración. Sin fallback: si falta la variable, ningún PIN es válido. */
 export function getAdminPin(): string {
-  return (process.env.ADMIN_PIN || "1507").trim();
+  return (process.env.ADMIN_PIN || "").trim();
 }
 
 /**
