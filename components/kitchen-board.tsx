@@ -562,7 +562,7 @@ function StaffBoard({ role }: { role: StaffRole }) {
               autoFocus
               inputMode="numeric"
               type="password"
-              className="mt-2 h-14 w-full rounded-2xl border border-[var(--line)] bg-white px-4 text-xl tracking-[0.3em] outline-none focus:border-[var(--green)]"
+              className="mt-2 h-14 w-full rounded-2xl border border-[var(--line)] bg-white px-4 text-xl text-neutral-900 tracking-[0.3em] outline-none focus:border-[var(--green)]"
               maxLength={20}
               value={pin}
               onChange={(event) => setPin(event.target.value)}

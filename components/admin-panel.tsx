@@ -359,7 +359,7 @@ export function AdminPanel() {
           <label className="mt-5 block text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
             PIN de administrador
             <input
-              className="mt-2 h-14 w-full rounded-2xl bg-black/[0.04] px-4 text-xl tracking-[0.3em] text-[var(--ink)] ring-1 ring-black/[0.08] outline-none focus:ring-2 focus:ring-neutral-950 dark:bg-white/[0.06] dark:text-white dark:ring-white/10 dark:focus:ring-white"
+              className="mt-2 h-14 w-full rounded-2xl bg-black/[0.04] px-4 text-xl tracking-[0.3em] text-[var(--ink)] ring-1 ring-black/[0.08] outline-none placeholder:text-neutral-400 focus:ring-2 focus:ring-neutral-950 dark:bg-white/[0.06] dark:text-white dark:ring-white/10 dark:placeholder:text-neutral-600 dark:focus:ring-white"
               type="password"
               inputMode="numeric"
               placeholder="••••"
